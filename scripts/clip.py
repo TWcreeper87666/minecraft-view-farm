@@ -30,7 +30,9 @@ def shrink(a, w, h):
 
 def two_tone(a):
     """紅石燈只有亮/暗：用紅色通道，每段用固定門檻，避免閃爍"""
-    r = a[..., 0]; on = r > .5 * (np.percentile(r, 30, (1, 2), keepdims=True) + np.percentile(r, 97, (1, 2), keepdims=True)); w = r.shape[2]
+    r = a[..., 0]; w = r.shape[2]; q = lambda p: np.percentile(r, p, (1, 2), keepdims=True); lo, hi, x, y = q(30), q(97), q(.5), q(99.5)
+    flat = np.where(y - x < .15, .5, .5 * (x + y))                    # 大片全白或全黑（剪影、動畫）：改看最亮和最暗的中間，整格同色就看亮不亮
+    on = r > np.where((lo > .85) | (hi < .08), flat, .5 * (lo + hi))
     if w < 64: return on
     r = a[..., 1]                        # 綠色通道的五官對比比紅色清楚
     k = w // 9; p = np.pad(r, ((0, 0), (k, k), (k, k)), "edge").cumsum(1).cumsum(2); p = np.pad(p, ((0, 0), (1, 0), (1, 0)))
