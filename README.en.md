@@ -1,6 +1,6 @@
 # Minecraft View Farm
 
-[中文](README.md) | **English**
+[中文](README.md) | **English** | [日本語](README.ja.md) | [한국어](README.ko.md)
 
 A one-take tour through 12 kinds of "template" Minecraft videos, which is itself a template: give it any video or song and any player skin, and it renders the whole tour again, on the beat.
 
@@ -25,7 +25,6 @@ That is all. The first run installs what it needs (it asks first) and prepares t
 - **Your own skin:** you are asked for it; drag in the `.png`, or press Enter to skip.
 - **Music only:** the screens show the cover art, or a spectrum if there is none.
 - **Continue later:** drop the same file again. Finished 1080p frames are kept.
-
 - **Vertical Shorts:** you are asked whether to make one. 1080x1920, about 1 minute, 7 stations (Pixel Art, Falling Sand Art, Video in Blocks, Note Block Cover, Ice Boat Video, Chat Controls, Building Animation).
 
 ### You need
