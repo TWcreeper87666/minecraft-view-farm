@@ -2,14 +2,16 @@
 import math, os
 import bpy
 import numpy as np
-import clip, lib
+import clip, lib, song
 from beat import b
 from lib import rng
 
 TITLE = "Ice Boat Video"
 BARS = 4; DUR = b(BARS * 4)
 GO, A, B = b(4), b(10), b(13)                 # 開始加速、完全鎖定每秒 30 格、開始減速（秒）
-LEAD = 400                               # 上一站的門一開始就看得到冰道
+OUT = 12 if song.SHORTS else 0              # 直式看得窄：提早轉回正面、出口走廊加長，才讀得到下一站的牌子
+LEAD = 480 if song.SHORTS else 400                               # 上一站的門一開始就看得到冰道
+if song.SHORTS: GO, A, B = b(3.5), b(9), b(12)
 NO_BLUR = (.9, DUR)                     # 遊戲沒有動態模糊：整段都不加，清楚全靠船速自己對上
 LANE0, CX = 9, .5                        # 冰道起訖、兩格寬冰道的中心 x
 
@@ -22,6 +24,7 @@ def speed(t):
     """和遊戲一樣：推力固定、阻力隨速度變大，所以起步慢、中段快、接近極速又變慢，先看得出是一張張地圖，再滑成影片"""
     top = 30 * (1 - np.exp(-(np.maximum(t - GO, 0) / 1.6)**2))
     v = 6.9 * (1 - ss(t, .8, 2.0)) + top     # 走到船邊停下，上船，再慢慢滑出去
+    if song.SHORTS: return v + (30 - v) * ss(t, A - .5, A) - 21 * ss(t, B, B + .9)
     return v + (30 - v) * ss(t, A - .5, A) - 22 * ss(t, B, DUR + .1)
 
 def travel(t):
@@ -34,11 +37,13 @@ def travel(t):
     return np.where(k, goal + np.round((t - A) * 30), out), goal
 
 def motion(t):                           # y, x, z, 左右角, 上下角, 焦距
+    if song.SHORTS: return (travel(t)[0], CX * ss(t, .2, 1.0) + .5 * ss(t, B, B + .5) - 1.0 * ss(t, DUR - .9, DUR), 2.6 - 1.1 * ss(t, 1.35, 2.2) + ss(t, B, B + 1.2), ss(t, b(4), b(7)) * 90 - ss(t, B - .4, B + .45) * 90,
+        2 - 24 * ss(t, .5, 1.6) + 22 * ss(t, 2.1, 3.1) + 14 * ss(t, B + .2, B + 1.1), 20 - 6 * ss(t, 2.4, 4.2) + 6 * ss(t, B, B + 1.0))
     turn = ss(t, b(4), b(7)) * 90 - ss(t, B - .45, B + .85) * 90
     pitch = 2 - 24 * ss(t, .5, 1.6) + 22 * ss(t, 2.1, 3.1) + 11 * ss(t, B + .2, DUR - .1)
     return travel(t)[0], CX * ss(t, .2, 1.0) + .5 * ss(t, B, B + .5) - 1.0 * ss(t, DUR - .3, DUR), 2.6 - 1.1 * ss(t, 1.35, 2.2) + ss(t, B, DUR), turn, pitch, 20 - 6 * ss(t, 2.4, 4.2) + 5 * ss(t, B, DUR)
 
-_y = float(travel(np.array([DUR]))[0][0]); LANE1 = int(_y) - 5; EXIT = (0, LANE1 + 5, 0, 0)       # 冰道長度由船實際跑多遠決定
+_y = float(travel(np.array([DUR]))[0][0]); LANE1 = int(_y) - 5 - OUT; EXIT = (0, LANE1 + 5 + OUT, 0, 0)       # 冰道長度由船實際跑多遠決定
 
 def keys():                              # 平滑用的底稿：取樣自 motion，頭尾和鄰站接得起來
     K = [(0.0, (0, 0, 2.5), 0, 2)]
@@ -56,7 +61,7 @@ def shell(ctx):
     v.fill(rng(2, 6), rng(8, LANE1), [0], "snow")
     v.fill(rng(-3, 3), [7], rng(0, 7), wall); v.door(rng(0, 2), 7, rng(0, 3), ice)
     v.door(rng(0, 2), LANE1 + 1, rng(0, 3), ice)
-    v.room(-3, 3, LANE1 + 2, LANE1 + 4, 0, 7, wall, ice, "dark_prismarine", ends=(True, False)); v.door(rng(0, 2), LANE1 + 1, rng(0, 4), ice)
+    v.room(-3, 3, LANE1 + 2, LANE1 + 4 + OUT, 0, 7, wall, ice, "dark_prismarine", ends=(True, False)); v.door(rng(0, 2), LANE1 + 1, rng(0, 4), ice)
     for y in (1, 5): v.fill([-3, 3], [y], rng(0, 7), lambda x, y, z: "sea_lantern" if z == 3 else "dark_prismarine")
     return v.build("s04_ice_boat_shell", ctx["coll"], ctx["root"])
 

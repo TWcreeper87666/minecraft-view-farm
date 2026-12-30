@@ -28,9 +28,11 @@ def main():
     for e in ev:
         q = (e["kind"], e["pitch"]); y = cache.setdefault(q, tone(*q, C.get("cents", 0))) * vol[e["kind"]]; i = round(at(e["beat"]) * SR); p = np.clip(e["x"] / 12, -1, 1) * .8       # 左右聲道照音符盒的位置
         mix[i:i + len(y)] += y[:, None] * np.sqrt([(1 - p) / 2, (1 + p) / 2]) * 1.41
-    k = C.get("duck", .2); tt = np.arange(n) / SR; g = np.interp(tt, [at(1.5), at(2), at(16.5), at(18.5)], [0, 1, 1, 0]); g = g * g * (3 - 2 * g)
-    ref = np.sqrt((a[round(at(2) * SR):round(at(17) * SR)]**2).mean()); m = np.sqrt((mix[round(at(2) * SR):round(at(17) * SR)]**2).mean()); mix *= C.get("notes_gain", .8) * ref / max(m, 1e-6)          # 音符盒的響度對齊原曲
+    E = 13 if song.SHORTS else 17                             # 音符盒彈到第幾拍
+    k = C.get("duck", .2); tt = np.arange(n) / SR; g = np.interp(tt, [at(1.5), at(2), at(E - .5), at(E + 1.5)], [0, 1, 1, 0]); g = g * g * (3 - 2 * g)
+    ref = np.sqrt((a[round(at(2) * SR):round(at(E) * SR)]**2).mean()); m = np.sqrt((mix[round(at(2) * SR):round(at(E) * SR)]**2).mean()); mix *= C.get("notes_gain", .8) * ref / max(m, 1e-6)          # 音符盒的響度對齊原曲
     out = a * (1 - (1 - k) * g)[:, None] + mix[:n]; fade = np.sin(np.clip((total - tt) / song.FADE, 0, 1) * np.pi / 2); out *= fade[:, None]
+    if song.SHORTS: out *= np.sin(np.clip(tt / .9, 0, 1) * np.pi / 2)[:, None]**2          # 從歌的中間切進來，開頭淡入
     pk = np.abs(out); lim = .97; out = np.where(pk > .8, np.sign(out) * (.8 + (lim - .8) * np.tanh((pk - .8) / (lim - .8))), out)
     p = os.path.join(song.RENDERS, "audio.wav")
     with wave.open(p, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((out * 32767).astype("<i2").tobytes())

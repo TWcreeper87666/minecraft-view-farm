@@ -2,13 +2,13 @@
 import math
 import bpy
 import numpy as np
-import clip, lib
+import clip, lib, song
 from beat import b as B_
 from lib import rng
 from stations.s01_sand_spiral import attr, cmp, instances
 
 TITLE = "Video in\nBlocks"
-BARS = 4; DUR = B_(BARS * 4); LEAD = 145      # 鏡頭低頭看地板、看不到出口的那一刻才換上（再早會從天空看到這站的外牆）
+BARS = 4; DUR = B_(BARS * 4); LEAD = 110 if song.SHORTS else 145      # 鏡頭低頭看地板、看不到出口的那一刻才換上（再早會從天空看到這站的外牆）
 EXIT = (0, 56, 13, 0)
 WY, ZC, STEP = 55, 15.5, 2               # 牆背面 y、牆中心 z、每 2 格換一張（15 fps）
 T0 = .8
@@ -16,9 +16,14 @@ T0 = .8
 STAGES = [("Redstone Lamps", 32, 18, .75, T0, "lamp"), ("Redstone Lamps", 64, 36, .5, B_(4), "lamp"), ("Redstone Lamps", 128, 72, .3, B_(6), "lamp"),
           ("Shulker Boxes", 128, 72, .34, B_(8), "shulker"), ("All Blocks", 256, 144, .1875, B_(10), "full")]
 OPEN = (12, 12.5, 13)                    # 牆分三下打開（拍）
+CROP = "920:518:180:20"
+if song.SHORTS:                          # 直式的牆
+    BARS = 4; DUR = B_(BARS * 4); CROP = "388:690:420:0"; OPEN = (12, 12.5, 13)
+    STAGES = [("Redstone Lamps", 18, 32, .66, T0, "lamp"), ("Redstone Lamps", 36, 64, .36, B_(3.5), "lamp"), ("Redstone Lamps", 72, 128, .2, B_(5.5), "lamp"), ("Shulker Boxes", 72, 128, .21, B_(7.5), "shulker"), ("All Blocks", 144, 256, .11, B_(9.5), "full")]
 NO_BLUR = [t for st in STAGES[1:] for t in (st[4], st[4])]   # 換牆那一格不模糊，否則新舊兩面會疊影
 
 def keys():
+    if song.SHORTS: return [(0.0, (0, -.4, 2.5), 0, 14), (.7, (0, 2.6, 2.6), 0, 14), (1.2, (0, 8.0, 2.7), 0, 15), (1.8, (0, 18.6, 7.4), 0, 11), (2.6, (0, 31.0, 13.8), 0, 3), (3.6, (0, 36.5, 15.2), 0, 0), (5.0, (0, 38.8, 15.5), 0, 0), (6.3, (0, 40.5, 15.5), 0, 0), (7.2, (0, 45.0, 15.7), 0, 2), (8.0, (0, 52.0, 15.6), 0, 7)]
     return [(0.0, (0, -.4, 2.5), 0, 12), (0.9, (0, 2.7, 2.6), 0, 13), (1.6, (0, 8.6, 3.3), 0, 11),
             (2.4, (0, 19.0, 10.0), 0, 5), (3.7, (0, 25.2, 13.6), 0, 2), (5.2, (0, 30.0, 15.0), 0, 0),
             (6.4, (0, 35.5, 15.5), 0, 0), (7.2, (0, 41.0, 15.7), 0, 2), (8.0, (0, 50.0, 15.6), 0, 7)]
@@ -33,7 +38,7 @@ def shell(ctx):
     for y in (14, 23, 32, 41, 50):
         for x in (-27, 27):
             v.fill([x], [y], rng(0, 31), lambda x, y, z: "shroomlight" if z % 16 == 12 else "polished_blackstone")
-    for x in (-21, 21):                                                          # 正面牆的燈柱：嵌在牆裡，後面的大牆出現時會蓋住
+    for x in (-11, 11) if song.SHORTS else (-21, 21):                                                          # 正面牆的燈柱：嵌在牆裡，後面的大牆出現時會蓋住
         v.fill([x], [55], rng(0, 31), lambda x, y, z: "shroomlight" if z % 16 == 12 else "gilded" if z % 16 in (11, 13) else "polished_deepslate")
     for y in (1, 6):
         v.fill([-3, 3], [y], rng(0, 7), lambda x, y, z: "glowstone" if z == 3 else "polished_blackstone")
@@ -53,7 +58,7 @@ def wall_tiles(kind, big, w, h):
 
 def walls(ctx):
     c, r = ctx["coll"], ctx["root"]; f0 = ctx["f0"]; total = math.ceil((DUR - T0 + 1) * lib.FPS / STEP)
-    big = clip.frames(ctx["mv"] + T0, total, lib.FPS // STEP, 256, 144, "920:518:180:20")
+    big = clip.frames(ctx["mv"] + T0, total, lib.FPS // STEP, *STAGES[-1][1:3], CROP)
     ekf, eva = [], []
     for i, (name, w, h, s, t, kind) in enumerate(STAGES):
         a = f0 + round(t * lib.FPS); b = f0 + round((STAGES[i + 1][4] if i + 1 < len(STAGES) else DUR + 1.5) * lib.FPS)
@@ -80,7 +85,11 @@ def walls(ctx):
             geo = nt.add("GeometryNodeSetPosition", {"Geometry": geo, "Offset": nt.add("ShaderNodeCombineXYZ", {0: nt.math("MULTIPLY", sg, sl.outputs[0])}).outputs[0]}).outputs[0]
         instances(nt, ctx, geo, out, lib.cube_mesh(), None, scale=s)
         # 計數器
-        tx = lib.text(c, r, f"count_{i + 1}", f"{name} {w}x{h}={w * h:,} blocks", (.1, .1, .1, .085, .06)[i], (0, WY - 2.5, (6, 3.9, 2.4, 4, 6.4)[i]))
+        px, z_ = (.055, 5.4) if song.SHORTS else ((.1, .1, .1, .085, .06)[i], (6, 3.9, 2.4, 4, 6.4)[i])
+        if song.SHORTS:                                     # 直式放不下一整行，名稱另外一行
+            up = lib.text(c, r, f"count_name_{i + 1}", name, px, (0, WY - 2.5, z_ + 1.1)); hw = up.dimensions.x / 2 + .4
+            for q in (up, lib.add_obj(f"count_name_board_{i + 1}", lib.boxes_mesh(f"count_name_board_{i + 1}", [(-hw, .12, -.1, hw, .3, 1.0)], "MC_TextShadow"), c, r, up.location)): lib.show(q, a if i else f0 - 60, min(b, f0 + round(B_(OPEN[0]) * 30)))
+        tx = lib.text(c, r, f"count_{i + 1}", f"{w}x{h}={w * h:,} blocks" if song.SHORTS else f"{name} {w}x{h}={w * h:,} blocks", px, (0, WY - 2.5, z_))
         bw, bh = tx.dimensions.x / 2 + .4, tx.dimensions.z
         bd = lib.add_obj(f"count_board_{i + 1}", lib.boxes_mesh(f"count_board_{i + 1}", [(-bw, .12, -.35, bw, .3, bh + .35)], "MC_TextShadow"), c, r, tx.location)
         for q in (tx, bd): lib.show(q, a if i else f0 - 60, min(b, f0 + round(B_(OPEN[0]) * 30)))

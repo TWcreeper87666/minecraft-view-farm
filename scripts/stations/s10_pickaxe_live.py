@@ -2,7 +2,7 @@
 import math
 import bpy
 import numpy as np
-import lib, pick_sim
+import lib, pick_sim, song
 from beat import b
 from kit import Video, attr, board, corridor, glow, layer, quads, sprite, ss, value
 from lib import rng
@@ -15,12 +15,19 @@ EXIT = (0, 12, -D - 10, 0); T_HOLE = b(26.5)     # 地板炸開的時間；從�
 T0 = b(3)
 CHAT = [(b(5), "Viewer A: TNT"), (b(9), "Viewer B: DIAMOND"), (b(12), "Viewer C: TNT TNT"), (b(16), "Viewer D: BIG!"), (b(20), "Viewer E: TNT x3")]
 TNT = [(CHAT[0][0], 1), (CHAT[2][0], -2), (CHAT[2][0] + .25, 2), (CHAT[4][0], -3), (CHAT[4][0] + .2, 0), (CHAT[4][0] + .4, 3)]
-SIM = pick_sim.run(D, CAVE, DUR + 1.5, TNT, CHAT[1][0], CHAT[3][0], seed=13, start=T0 - .75)
+SEED, I_BIG, T_END, T_UI, FALL = 13, 3, b(25.8), b(26.2), 10     # 第幾則是 BIG、挖到什麼時候、字牌收掉、地板離下一站多高
+VIDEO = (384, 216, 20, "920:518:180:20")
+if song.SHORTS:                          # 5 小節：井比較淺；炸開地板後掉出去是天空，穿過一朵雲落到下一站
+    BARS = 5; DUR = b(BARS * 4); LEAD = 640; D, SEED, I_BIG, FALL = 17, 7, 2, 42; EXIT = (0, 12, -D - FALL, 0); T0 = b(1.6); T_HOLE = b(16); T_END = b(13); T_UI = b(15.8)
+    CHAT = [(b(3.5), "Viewer A: TNT"), (b(6), "Viewer B: DIAMOND"), (b(8.5), "Viewer C: BIG!"), (b(10.8), "Viewer D: TNT x3")]
+    TNT = [(CHAT[0][0], 1), (CHAT[3][0], -1), (CHAT[3][0] + .2, 2)]; VIDEO = (216, 384, 34, "388:690:420:0")
+SIM = pick_sim.run(D, CAVE, DUR + 1.5, TNT, CHAT[1][0], CHAT[I_BIG][0], seed=SEED, start=T0 - .75)
 _z = np.array([p[1] for p in SIM["pose"]]); _low = np.minimum.accumulate(_z); _cz = lib.smooth(np.minimum(np.maximum(_low + 1.2, -D + 4.2), 2.2), 13)
 
 def keys():
     K = [(0.0, (0, 0, 2.5), 0, 0), (1.0, (0, 7.2, 2.6), 0, 0)]
-    for t in np.arange(1.9, b(25.8), .5): K.append((float(t), (0, 8.9, float(_cz[min(len(_cz) - 1, int(t * 30))])), 0, 0))
+    for t in np.arange(1.9, T_END, .5): K.append((float(t), (0, 8.9, float(_cz[min(len(_cz) - 1, int(t * 30))])), 0, 0))
+    if song.SHORTS: return K + [(b(13.8), (0, 8.9, -D + 4.8), 0, -14), (b(15.8), (0, 9.0, -D + 4.8), 0, -24), (b(16.4), (0, 9.4, -D + 4.6), 0, -30), (b(17.4), (0, 10.8, -D + 4.3), 0, -58), (b(18.2), (0, 11.9, -D + 1.0), 0, -64), (b(19), (0, 12, -D - 9), 0, -56)]
     return K + [(b(26.8), (0, 9.1, -D + 4.3), 0, -20), (b(28), (0, 10.4, -D + 4.5), 0, -50), (b(29.2), (0, 11.8, -D + 2.0), 0, -46), (b(30.5), (0, 12, -D - 5.2), 0, -8)]
 
 def build(ctx):
@@ -33,8 +40,16 @@ def build(ctx):
     v.build("s10_pickaxe_live_shell", c, r)
     pv = lib.Vox(62); pv.fill(rng(-2, 2), rng(10, 14), [-D - 1], "polished_andesite"); plug = pv.build("live_floor", c, r, all_faces=True); lib.show(plug, f0 - LEAD, int(F(T_HOLE)))
     q_ = lib.add_obj("live_floor_tnt", lib.cube_mesh("tnt_cube", ("tnt_side", "tnt_side", "tnt_top")), c, r, (0, 12.5, -D)); ff_ = f0 + np.arange(int(T_HOLE * 30) + 1); lib.bake(q_, "location", 2, ff_, -D + np.maximum(0, 12 - 14 * np.maximum((ff_ - f0) / 30 - b(24.3), 0)**2)); lib.show(q_, int(F(b(24.3))), int(F(T_HOLE)))
+    if song.SHORTS:                      # 三顆裡的最後一顆：掉到地板上，閃幾下、脹大，再把地板炸開
+        t_l = b(14); dt = (ff_ - f0) / 30 - (t_l - math.sqrt(12 / 14)); q_.animation_data_clear(); glow("MC_White", (1, 1, 1)); w_ = lib.add_obj("live_floor_flash", lib.boxes_mesh("live_floor_flash", [(-.505, -.505, -.005, .505, .505, 1.005)], "MC_White"), c, r, (0, 13, -D))
+        big = 1 + .3 * ss(ff_, int(F(T_HOLE)) - 7, int(F(T_HOLE)))
+        for o in (q_, w_):
+            o.location.y = 13; lib.bake(o, "location", 2, ff_, -D + np.maximum(0, 12 - 14 * np.maximum(dt, 0)**2))
+            for i in range(3): lib.bake(o, "scale", i, ff_, big)
+        s0 = int(F(t_l)); e0 = int(F(T_HOLE)); lib.show(q_, int(F(t_l - math.sqrt(12 / 14))), e0); w_["own_vis"] = 1; k_ = np.arange(s0, e0); on_ = ((k_ - s0) // 5 % 2 == 1)
+        for p_ in ("hide_render", "hide_viewport"): lib.bake(w_, p_, 0, np.concatenate([[-1], k_ - .5, [e0 - .5]]), np.concatenate([[1], np.where(on_, 0, 1), [1]]), "CONSTANT")
     # 井底露出的 MV（釘在螢幕上）
-    vid = Video(ctx, "live_video", -2, DUR + .6, 384, 216, 20); pre = Video(ctx, "live_video_far", -LEAD / 30, -2, 192, 108, 32); m, nt = lib._mat("MC_LiveTV"); w = nt.add("ShaderNodeSeparateXYZ", {0: nt.add("ShaderNodeTexCoord").outputs["Window"]})
+    vid = Video(ctx, "live_video", -2, DUR + .6, *VIDEO); pre = Video(ctx, "live_video_far", -LEAD / 30, -2, VIDEO[0] // 2, VIDEO[1] // 2, 32, VIDEO[3]); m, nt = lib._mat("MC_LiveTV"); w = nt.add("ShaderNodeSeparateXYZ", {0: nt.add("ShaderNodeTexCoord").outputs["Window"]})
     nt.add("ShaderNodeOutputMaterial", {0: nt.add("ShaderNodeEmission", {0: nt.add("ShaderNodeMix", {"Factor": value(nt, ctx, "near", (fr >= vid.a).astype(float), "CONSTANT"), 6: pre.color(nt, w.outputs[0], w.outputs[1], name="vfar"), 7: vid.color(nt, w.outputs[0], w.outputs[1])}, data_type="RGBA").outputs[2], 1: .85}).outputs[0]})
     lib.add_obj("live_tv", quads("live_tv", [[(-4.5, WY + .98, -D), (4.5, WY + .98, -D), (4.5, WY + .98, 10), (-4.5, WY + .98, 10)]], m), c, r)
     # 方塊、裂痕、碎屑
@@ -73,12 +88,30 @@ def build(ctx):
         P = [(e[0] + rp[i, j, 0], WY - .3 - .05 * j, e[1] + rp[i, j, 1] - 1.4) for i, e in enumerate(E) for j in range(9)] + [(hp[j, 0], 12.5 + hp[j, 1], -D - .6 + .1 * j) for j in range(14)]; on = np.array([F(e[2]) + dl[i, j] + s for i, e in enumerate(E) for j in range(9)] + [F(T_HOLE) + (j % 6) + s for j in range(14)])
         layer(ctx, f"live_boom{s}", P, quads(f"boom{s}", [[(-1.4, 0, 0), (1.4, 0, 0), (1.4, 0, 2.8), (-1.4, 0, 2.8)]], sprite(f"MC_Boom{s}", im, 1.1)), on=on, off=on + 2)
     # 直播介面（固定在鏡頭前）
-    cam = ctx["camobj"]; rot = (-math.pi / 2, 0, 0); end = b(26.2); glow("MC_White", (1, 1, 1)); glow("MC_LiveRed", (.95, .06, .05))
+    cam = ctx["camobj"]; rot = (-math.pi / 2, 0, 0); end = T_UI; glow("MC_White", (1, 1, 1)); glow("MC_LiveRed", (.95, .06, .05))
+    K = 1.35 if song.SHORTS else 1           # 直式在手機上看，字放大
     def ui(name, s, px, x, y, t0, mat="MC_White"):
+        px *= K
         o = board(ctx, name, s, px, (0, 0, 0), t0, end, True, mat, cam, rot, .016); w_ = -min(v[0] for v in o[1].bound_box)      # 對齊底色的左邊
         for q_ in o: q_.location = (x + w_, y, -1.2)
-    ui("ui_live", "● LIVE", .0038, -1.03, .50, b(2), "MC_LiveRed")
-    for i, s in enumerate(("Chat controls the game:", "TNT → drop TNT", "DIAMOND → upgrade", "BIG → giant pickaxe")): ui(f"ui_cmd{i}", s, .0031, -1.03, .40 - i * .075, b(2))
-    for i, (t, s) in enumerate(CHAT): ui(f"ui_chat{i}", s, .0034, .56, .24 - i * .085, t - .25)
-    lib.sign(c, r, ctx["no"], TITLE, -1); lib.light(c, r, "s10_corridor", "POINT", (0, 3, 6), 260, (.95, .95, 1))
+    X, Y, X2, Y2 = (-.54, .80, -.54, .665) if song.SHORTS else (-1.03, .50, .56, .24)      # 左上：指令；聊天：直式放左下（避開 Shorts 自己的按鈕）
+    ui("ui_live", "● LIVE", .0038, X, Y, b(2), "MC_LiveRed")
+    for i, s in enumerate(() if song.SHORTS else ("Chat controls the game:", "TNT → drop TNT", "DIAMOND → upgrade", "BIG → giant pickaxe")): ui(f"ui_cmd{i}", s, .0031, X, Y - (.10 + i * .075) * K, b(2))
+    for i, (t, s) in enumerate(CHAT): ui(f"ui_chat{i}", s, .0034, X2, Y2 - i * .085 * K, t - .25)
+    if song.SHORTS:                      # 雲：鏡頭在雲裡的那幾格把這一站換成下一站
+        from kit import flat
+        ctx["swap"] = int(fr[np.nonzero((ctx["cam"][:, 2] < -D - 7) & (fr > f0))[0][0]]); q = lib.add_obj("fall_cloud", lib.boxes_mesh("fall_cloud", [(-15, 2, -D - 9, 9, 26, -D - 5), (-23, 10, -D - 9, -15, 18, -D - 5), (9, 2, -D - 9, 17, 10, -D - 5), (1, 26, -D - 9, 9, 34, -D - 5)], flat("MC_FallCloud", (.9, .93, .97), .62).name), c, r); q.visible_shadow = False
+        lib.show(q, int(F(T_HOLE)) - 1, ctx["swap"] + 12); ctx["vis"] = (f0 - LEAD, ctx["swap"])
+        for o in c.all_objects:
+            if "MC_LivePick2" in o.name: lib.show(o, t_d, ctx["swap"])
+    if song.SHORTS:                      # 留言像聊天室往上捲：最多留兩則，不擋畫面
+        for i, (t, s) in enumerate(CHAT):
+            up = f0 + round((CHAT[i + 1][0] - .25) * 30) if i + 1 < len(CHAT) else 10**6; out = f0 + round((CHAT[i + 2][0] - .25) * 30) if i + 2 < len(CHAT) else f0 + round(end * 30)
+            for q in [o for o in c.all_objects if o.name in (f"ui_chat{i}", f"ui_chat{i}_b")]:
+                lib.bake(q, "location", 1, [f0, up - .5], [Y2 - .115 * (i > 0), Y2], "CONSTANT"); lib.show(q, f0 + round((t - .25) * 30), out)
+        # 白色淡入淡出：進雲時變全白，換站後淡出（使用者不要有紋理的霧，不像 Minecraft）
+        m, nt = lib._mat("MC_White_Fade"); m.surface_render_method = "BLENDED"; s_ = ctx["swap"]; al = value(nt, ctx, "fade", ss(fr, s_ - 12, s_ - 2) * (1 - ss(fr, s_ + 1, s_ + 30)))
+        nt.add("ShaderNodeOutputMaterial", {0: nt.add("ShaderNodeMixShader", {0: al, 1: nt.add("ShaderNodeBsdfTransparent").outputs[0], 2: nt.add("ShaderNodeEmission", {0: (1, 1, 1, 1), 1: 1.0}).outputs[0]}).outputs[0]})
+        q = lib.add_obj("portal_overlay_fog", quads("portal_overlay_fog", [[(-.4, -.4, 0), (.4, -.4, 0), (.4, .4, 0), (-.4, .4, 0)]], m), c, cam, (0, 0, -.3)); lib.show(q, s_ - 12, s_ + 31)
+    lib.sign(c, r, ctx["no"], TITLE, 7 if song.SHORTS else -1); lib.light(c, r, "s10_corridor", "POINT", (0, 3, 6), 260, (.95, .95, 1))
     L = lib.light(c, r, "s10_key", "AREA", (0, 9, 0), 620, (1, .97, .92), 9, 7, rot=(math.radians(80), 0, 0), shadow=False); lib.bake(L, "location", 2, fr, ctx["cam"][:, 2] + 3)

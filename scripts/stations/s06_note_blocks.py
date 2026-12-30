@@ -9,8 +9,8 @@ from lib import rng
 from stations.s01_sand_spiral import attr, cmp, instances
 
 TITLE = "Note Block Cover"
-BARS = 5; DUR = b(BARS * 4); LEAD = 120
-Y0, CELLS = 12, 31                       # 第一格中繼器的 y；每格 = 半拍 = 中繼器＋音符盒 2 格長
+BARS = 4 if song.SHORTS else 5; DUR = b(BARS * 4); LEAD = 120
+Y0, CELLS = 12, 23 if song.SHORTS else 31                       # 第一格中繼器的 y；每格 = 半拍 = 中繼器＋音符盒 2 格長
 START = 2                                # 第幾拍通電
 V = 2 / (P / 2)                          # 訊號前進速度（格/秒）
 BACK = 8.6                               # 鏡頭落後訊號幾格
@@ -23,12 +23,14 @@ def lines():
     """每條線：(x, 起始延遲(拍), {格: 音高}, 樂器方塊)。主旋律拆成兩條，第二條晚一個 16 分音符，才接得到半格的音"""
     A, B = {}, {}
     for c, p in MEL:
+        if c // 2 >= CELLS: continue
         (B if c % 2 else A)[c // 2] = p
     dr = {c: 0 for c in range(0, CELLS, 2)}; n = lambda c: c + START * 2
     bass = {c: ROOT[(c + START * 2) // 4 - 1] for c in range(CELLS) if n(c) % 4 in (0, 1, 3)}
     return [(-2, 0, A, "glowstone"), (-4, .25, B, "glowstone"), (2, 0, dr, None), (4, 0, bass, "oak_planks")]
 
 def keys():
+    if song.SHORTS: return [(0.0, (0, -1.4, 2.5), 0, 16), (.65, (0, .6, 2.6), 0, 15)] + [(b(n), (0, Y0 + V * (n - START) * P - BACK, z), 0, a) for n, z, a in ((2.3, 2.9, -4), (3.2, 3.9, -12), (5, 8.2, -32), (7.5, 9.0, -35), (9.5, 8.8, -34), (12.4, 6.0, -22), (14.8, 2.9, 0))]
     K = [(0.0, (0, -1.2, 2.6), 0, 13), (.6, (0, 1.4, 2.7), 0, 12)]
     return K + [(b(n), (0, Y0 + V * (n - START) * P - BACK, z), 0, a) for n, z, a in ((2.3, 3.0, -4), (3.2, 3.6, -8), (5, 6.4, -23), (8, 7.2, -25), (12, 7.2, -25), (16, 5.4, -17), (18.8, 2.9, 0))]
 

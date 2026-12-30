@@ -14,7 +14,7 @@ for o in T:
     for f in range(max(1, f0 - 75), f0 + 90, 3):
         sc.frame_set(f)
         if o.hide_render: continue
-        M = o.matrix_world; P = [M @ c for c in C]; V = [w2c(sc, cam, p) for p in P]; h = (V[1].y - V[0].y) * 1080
+        M = o.matrix_world; P = [M @ c for c in C]; V = [w2c(sc, cam, p) for p in P]; h = (V[1].y - V[0].y) * sc.render.resolution_y
         if min(v.z for v in V) <= 0: why["behind"] = why.get("behind", 0) + 1; continue
         if not all(.01 < v.x < .99 and .01 < v.y < .99 for v in V): why["cut"] = why.get("cut", 0) + 1; continue
         e = cam.matrix_world.translation; dg = bpy.context.evaluated_depsgraph_get(); hid = 0

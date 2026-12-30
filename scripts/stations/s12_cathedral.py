@@ -3,7 +3,7 @@
 import heapq, math, os
 import bpy
 import numpy as np
-import lib, mcmodel, nbt
+import lib, mcmodel, nbt, song
 from beat import b
 from kit import attr, layer, quads, ss, value
 from lib import rng
@@ -15,6 +15,7 @@ YC, XC = 26, 17                          # 教堂正面離傳送門多遠、教�
 SIGN_LEAD = 560                          # 牌子從 11 站一進門就看得到，要比整站早出現
 # (拍, 蓋到多少)：一路長，第 6.5 拍倒退一拍，再長到完
 STEPS = [(3, 0), (4, .13), (5, .29), (6, .47), (6.5, .55), (7.5, .20), (8.5, .42), (9.5, .66), (10.5, .87), (11.5, 1.)]
+if song.SHORTS: BARS = 3; DUR = b(BARS * 4); LEAD = 60; STEPS = [((q - 2) * .86, v) for q, v in STEPS]
 def front(t):
     """第 t 秒蓋到多少：速度連續（單調三次曲線），不會一頓一頓"""
     T, V = (np.array(q, float) for q in zip(*STEPS)); X = np.array([b(q) for q in T]); h = np.diff(X); s = np.diff(V) / h; m = np.zeros(len(X))
@@ -40,6 +41,7 @@ EXIT = (0, 110, 0, 0)
 
 def look(p, q=MID): d = [q[i] - p[i] for i in range(3)]; return math.degrees(math.atan2(-d[0], d[1])), math.degrees(math.atan2(d[2], math.hypot(d[0], d[1])))
 def keys():
+    if song.SHORTS: return [(t, p, *look(p, (0, y, z))) for t, p, y, z in ((0.0, (0, -1, 21), 24, 0), (.8, (-1, -5, 16.5), 40, 3), (1.8, (-4, -8, 14.5), 47, 8), (3.2, (-8, -9, 15.5), 47, 12), (4.7, (-3, -11, 16.5), 47, 14), (6.3, (3, -13, 17.5), 47, 15))]
     K = [(0.0, (0, .3, 2.3), 0, 2), (.7, (0, 3.0, 2.7), 0, 3)]
     for t, p, z in ((1.9, (-8, 5, 6), 5), (3.2, (-20, 5, 12), 8), (5.0, (-20, -2, 17), 11), (7.2, (-9, -8, 19), 14), (10.4, (5, -10, 19), 15)): K.append((t, p, *look(p, (*MID[:2], z))))
     y = [k[2] for k in K]                                                     # 角度連續，不會繞遠路
@@ -61,6 +63,8 @@ def cathedral():
 def build(ctx):
     c, r, f0 = ctx["coll"], ctx["root"], ctx["f0"]; rg = np.random.default_rng(4)
     # 草地與四周小山
+    on_ = f0 + 12
+    if song.SHORTS: on_ = int(ctx["frames"][np.nonzero((ctx["cam"][:, 2] < 35) & (ctx["frames"] > f0 - 90))[0][0]]); ctx["vis"] = (on_, f0 + round(DUR * 30) + 45)      # 和上一站在雲裡交接
     v = lib.Vox(81); X, Y = 92, (-14, 142); cx, cy = 0, YC + 21
     def h(x, y):
         """中間平地、外圈一階一階的丘陵，最外面是山；門口那一帶保持平的"""
@@ -83,10 +87,10 @@ def build(ctx):
                 for j in rng(-w, w):
                     if not (abs(i) == w and abs(j) == w and (w == 1 or tr.random() < .5)): v.s[x + i, y + j, z + dz] = "leaves"
         for k in range(z, z + n): v.s[x, y, k] = "oak_log"
-    for x in rng(-2, 2):
+    for x in rng(-2, 2) if not song.SHORTS else ():
         for z in rng(-1, 4):
             if abs(x) == 2 or z in (-1, 4): back.s[x, -1, z] = "obsidian"
-    back.air.update({(x + d[0][0], -1 + d[0][1], z + d[0][2]) for x in rng(-2, 2) for z in rng(0, 4) for d in lib.DIRS}); bk = back.build("cath_back", c, r); lib.show(bk, f0 + 12, f0 + round(DUR * 30) + 45)
+    back.air.update({(x + d[0][0], -1 + d[0][1], z + d[0][2]) for x in rng(-2, 2) for z in rng(0, 4) for d in lib.DIRS}); bk = back.build("cath_back", c, r); lib.show(bk, on_, f0 + round(DUR * 30) + 45)
     solid = set(v.s)
     for (x, y, z) in list(solid):
         if z > H[x, y] - 1:
@@ -97,7 +101,7 @@ def build(ctx):
         fog = nt.math("MULTIPLY", nt.math("DIVIDE", nt.math("SUBTRACT", nt.add("ShaderNodeCameraData").outputs["View Distance"], 72), 110, clamp=True), .75)
         nt.l.new(nt.add("ShaderNodeMixShader", {0: fog, 1: src_, 2: nt.add("ShaderNodeEmission", {0: (.6, .77, 1, 1), 1: 1.0}).outputs[0]}).outputs[0], o_.inputs[0])
     # 水池、花草、方塊雲
-    from kit import flat, img, sprite; pr = np.random.default_rng(12); show = lambda o_: lib.show(o_, f0 - 10, f0 + round(DUR * 30) + 45)
+    from kit import flat, img, sprite; pr = np.random.default_rng(12); show = lambda o_: lib.show(o_, on_ if song.SHORTS else f0 - 10, f0 + round(DUR * 30) + 45)
     m, nt = lib._mat("MC_PondWater"); tx = lib._tex(nt, lib.new_image("pond", water()), nt.add("ShaderNodeUVMap", uv_map="UVMap").outputs[0]); lib._principled(nt, tx.outputs[0], .12, tx.outputs[0], .12)
     show(lib.add_obj("pond", quads("pond", [[(x - .5, y - .5, -.12), (x + .5, y - .5, -.12), (x + .5, y + .5, -.12), (x - .5, y + .5, -.12)] for (x, y), z in H.items() if z < 0], m), c, r))
     free = [(x, y, z) for (x, y), z in H.items() if 0 <= z < 9 and y > -12 and (x, y, z) not in v.s and v.s.get((x, y, z - 1), back.s.get((x, y, z - 1))) == "grass" and math.hypot(x, y - cy) < 66]
@@ -127,6 +131,9 @@ def build(ctx):
     ci = nt.add("GeometryNodeCollectionInfo", {"Collection": src, "Separate Children": True, "Reset Children": True}, transform_space="ORIGINAL").outputs[0]
     i = nt.add("GeometryNodeInstanceOnPoints", {"Points": nt.add("GeometryNodeMeshToPoints", {"Mesh": geo}).outputs[0], "Selection": cmp(nt, "GREATER_EQUAL", value(nt, ctx, "front", ft, "CONSTANT"), attr(nt, "th")), "Instance": ci, "Pick Instance": True, "Instance Index": nt.add("FunctionNodeFloatToInt", {0: attr(nt, "st")}, rounding_mode="ROUND").outputs[0]}); nt.l.new(i.outputs[0], out)
     print("CATHEDRAL", len(P), "blocks", len(states), "states, no model:", sorted({s[0] for s, f in zip(states, F) if not f}))
+    if song.SHORTS:                      # 沒有傳送門；牌子放大兩倍（一格就是一個方塊），立在草地上
+        q = lib.add_obj("sign_root", None, c, r, (0, 10, 1)); q.scale = (2, 2, 2); q["f0"] = f0; lib.sign(c, q, ctx["no"], TITLE, 0, 0)
+        g = lib.Vox(83); g.fill([-5, 5], [10], [0], "spruce_log"); g.build("sign_posts", c, r, all_faces=True); lib.light(c, r, "s12_sky", "AREA", (-30, 10, 70), 30000, (.85, .92, 1), 70, 70, rot=(math.radians(25), math.radians(-25), 0), shadow=False); return
     # 穿過傳送門時畫面蓋上一層紫色漩渦
     from stations.s11_frame_stack import portal_material, portal
     n0 = set(c.objects); portal(ctx, -.5); [lib.show(o_, f0 + 12, f0 + round(DUR * 30) + 45) for o_ in set(c.objects) - n0]

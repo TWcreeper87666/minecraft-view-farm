@@ -1,4 +1,4 @@
-# mc-oneshot
+# Minecraft View Farm
 
 [中文](README.md) | **English**
 
@@ -26,6 +26,8 @@ That is all. The first run installs what it needs (it asks first) and prepares t
 - **Music only:** the screens show the cover art, or a spectrum if there is none.
 - **Continue later:** drop the same file again. Finished 1080p frames are kept.
 
+- **Vertical Shorts:** you are asked whether to make one. 1080x1920, about 1 minute, 7 stations (Pixel Art, Falling Sand Art, Video in Blocks, Note Block Cover, Ice Boat Video, Chat Controls, Building Animation).
+
 ### You need
 
 - **Minecraft Java Edition, installed and launched once.** Textures and village buildings are read from your own copy; none are included here. Tested with 26.1.2.
@@ -35,8 +37,9 @@ That is all. The first run installs what it needs (it asks first) and prepares t
 ### Good to know
 
 - **Length:** about 2.5 minutes or more (faster songs need less).
+- **Length of a Short:** the song must be about 75 seconds or longer. Songs below 113 BPM give more than 60 seconds, and YouTube blocks Shorts over one minute that have a Content ID claim ([help page](https://support.google.com/youtube/answer/15424877?hl=en)).
 - **Tempo:** must be steady. Live recordings and songs that change speed will drift.
-- **Time:** on an RTX 3050 (4 GB) a draft takes about 20 minutes and the 1080p version about 2 hours. With less than 10 GB of free RAM only one Blender runs, which is slower: close other heavy programs first.
+- **Time:** on an RTX 3050 (4 GB) a draft takes about 20 minutes and the 1080p version about 2 hours. A Short takes about 10 minutes for the draft and 30 minutes for 1080x1920. With less than 10 GB of free RAM only one Blender runs, which is slower: close other heavy programs first.
 
 ## Command line
 
@@ -48,6 +51,8 @@ python make.py setup
 python make.py new mysong path/to/video.mp4 --skin path/to/skin.png
 python make.py final mysong
 ```
+
+Add `--shorts` to `new`, `build`, `draft` or `final` for the vertical version, for example `python make.py new mysong video.mp4 --shorts`. If the wide version already exists, `python make.py build mysong --shorts` and then `draft` reuse its `song.json`.
 
 The videos appear in `out/`. `--start 30` begins 30 seconds in, `--jobs 1` uses one Blender. If Blender or Minecraft is not found, copy `config.example.json` to `config.json` and fill in the paths.
 
@@ -80,5 +85,5 @@ The scene is always built on one fixed grid of 113.64 BPM. For another song, the
 
 ## License
 
-The code is licensed under the GNU General Public License v3.0, see [LICENSE](LICENSE). Copyright (C) 2026 the mc-oneshot contributors.
+The code is licensed under the GNU General Public License v3.0, see [LICENSE](LICENSE). Copyright (C) 2026 the minecraft-view-farm contributors.
 Third-party files keep their own licenses, listed next to them in `assets/`.

@@ -24,7 +24,7 @@ def call(c, keys=False, **k): return subprocess.run([str(x) for x in c], cwd=ROO
 
 def venv():
     """套件裝在專案自己的 .venv，不影響電腦上其他 Python。mediapipe 不支援中文路徑，所以路徑有中文時改裝到純英文的位置"""
-    V = next((p for p in [J(".venv")] + [os.path.join(os.environ[k], "mc-oneshot", "venv") for k in ("LOCALAPPDATA", "PROGRAMDATA") if os.environ.get(k)] if p.isascii()), J(".venv"))
+    V = next((p for p in [J(".venv")] + [os.path.join(os.environ[k], "minecraft-view-farm", "venv") for k in ("LOCALAPPDATA", "PROGRAMDATA") if os.environ.get(k)] if p.isascii()), J(".venv"))
     py = os.path.join(V, "Scripts", "python.exe") if WIN else os.path.join(V, "bin", "python"); req = open(J("requirements.txt"), "rb").read(); mark = os.path.join(V, "installed.txt"); h = hashlib.md5(req).hexdigest()
     if not (os.path.exists(mark) and open(mark).read() == h):
         say("第一次使用：安裝需要的 Python 套件（幾分鐘）…", "First run: installing Python packages (a few minutes)...")
@@ -82,24 +82,26 @@ def show(p):
     if WIN and not os.environ.get("MC_NO_OPEN"): os.startfile(p)
 
 def main():
-    print("=" * 50 + "\n  mc-oneshot\n" + "=" * 50); venv(); sys.path.insert(0, J("scripts")); tools()
+    print("=" * 50 + "\n  Minecraft View Farm\n" + "=" * 50); venv(); sys.path.insert(0, J("scripts")); tools()
     ready = J("assets", "generated", "ready.txt")
     if not os.path.exists(ready): say("第一次使用：準備素材（約 5 分鐘，只需要一次）…", "First run: preparing assets (about 5 minutes, only once)..."); make("setup"); open(ready, "w").write("ok")
     A = [clean(a) for a in sys.argv[1:]]; skin = next((a for a in A if a.lower().endswith(IMG)), ""); src = next((a for a in A if a and not a.lower().endswith(IMG)), "")
     media = lambda p: probe(p)[3]
     if not (src and os.path.isfile(src) and media(src)): src = drag("請把影片或音樂檔拖進這個視窗，然後按 Enter：", "Drag a video or music file into this window and press Enter:", media)
     n, vid, cover, _ = probe(src); st = os.path.splitext(os.path.basename(src))[0]; name = (re.sub(r"[^A-Za-z0-9]+", "_", st).strip("_")[:24] or "song") + "_" + hashlib.md5(os.path.normcase(src).encode("utf8")).hexdigest()[:4]
-    if n < 95: stop(f"太短了（{n:.0f} 秒），大約需要 2 分半以上。", f"Too short ({n:.0f} s). About 2.5 minutes or more is needed.")
-    draft, final = J("out", name + "_draft.mp4"), J("out", name + "_final.mp4"); again = os.path.exists(draft) and yes("這首已經做過草稿了，直接用它算 1080p 嗎？（n = 重做草稿）", "A draft of this already exists. Use it for the 1080p version? (n = make it again)")
+    short = yes("要做直式 Shorts 嗎？（約 1 分鐘、7 站；n = 橫式完整版，約 2 分半、12 站）", "Make a vertical Short? (about 1 minute, 7 stations; n = the full 2.5-minute version, 12 stations)", False); S = ["--shorts"] if short else []; o = name + "_shorts" * short
+    if short and n < 50: stop(f"太短了（{n:.0f} 秒），直式版大約需要 75 秒以上。", f"Too short ({n:.0f} s). A Short needs about 75 seconds or more.")
+    if not short and n < 95: stop(f"太短了（{n:.0f} 秒），大約需要 2 分半以上。", f"Too short ({n:.0f} s). About 2.5 minutes or more is needed.")
+    draft, final = J("out", o + "_draft.mp4"), J("out", o + "_final.mp4"); again = os.path.exists(draft) and yes("這首已經做過草稿了，直接用它算 1080p 嗎？（n = 重做草稿）", "A draft of this already exists. Use it for the 1080p version? (n = make it again)")
     if not again:
         if not A: skin = drag("想用自己的 Minecraft skin 就把 .png 拖進來；不用的話直接按 Enter：", "To use your own Minecraft skin, drag the .png here. Otherwise just press Enter:", lambda p: p.lower().endswith(IMG), True)
         if not vid: os.makedirs(J("songs", name), exist_ok=True); v = J("songs", name, "source.mp4"); src = v if os.path.exists(v) else visualise(src, v, cover)
-        old = J("songs", name, "renders", "final")
+        old = J("songs", name, *(["shorts"] if short else []), "renders", "final")
         if os.path.isdir(old): shutil.rmtree(old)          # 重做草稿：舊的 1080p 影格不能混進來
-        say("開始製作草稿（約 20 分鐘，視顯示卡而定）…", "Making the draft (about 20 minutes, depending on your graphics card)..."); make("new", name, src, *(["--skin", skin] if skin else []), "--jobs", str(jobs()))
+        m1 = 10 if short else 20; say(f"開始製作草稿（約 {m1} 分鐘，視顯示卡而定）…", f"Making the draft (about {m1} minutes, depending on your graphics card)..."); make("new", name, src, *S, *(["--skin", skin] if skin else []), "--jobs", str(jobs()))
         say(f"草稿完成：{draft}", f"Draft finished: {draft}"); show(draft)
-        if not yes("看完草稿，要算 1080p 正式版嗎？（約 2 小時，可以中途關掉，下次接著算）", "Render the 1080p version now? (about 2 hours; you can close it and continue later)", False): say("好，之後再拖同一個檔案進來就能接著做。", "OK. Drop the same file again whenever you want to continue."); return
-    make("final", name, "--jobs", str(jobs())); say(f"完成：{final}", f"Finished: {final}"); show(final)
+        if not yes("看完草稿，要算 1080p 正式版嗎？（約 " + ("30 分鐘" if short else "2 小時") + "，可以中途關掉，下次接著算）", "Render the 1080p version now? (about " + ("30 minutes" if short else "2 hours") + "; you can close it and continue later)", False): say("好，之後再拖同一個檔案進來就能接著做。", "OK. Drop the same file again whenever you want to continue."); return
+    make("final", name, *S, "--jobs", str(jobs())); say(f"完成：{final}", f"Finished: {final}"); show(final)
 
 BLENDER = "5.2.3"          # winget 上有的 5.2 最新版
 if __name__ == "__main__":

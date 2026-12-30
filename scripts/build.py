@@ -12,6 +12,7 @@ if HERE not in sys.path: sys.path.insert(0, HERE)
 import beat, lib, song
 
 ORDER = ["s03_pixel_art", "s05_fill_air", "s01_sand_spiral", "s02_lamp_wall", "s06_note_blocks", "s04_ice_boat", "s07_green_screen", "s08_blanket", "s09_texture_pack", "s10_pickaxe_live", "s11_frame_stack", "s12_cathedral"]
+if song.SHORTS: ORDER = ["s03_pixel_art", "s01_sand_spiral", "s02_lamp_wall", "s06_note_blocks", "s04_ice_boat", "s10_pickaxe_live", "s12_cathedral"]      # 直式短版
 BLEND = song.BLEND
 
 def layout():
@@ -23,7 +24,7 @@ def layout():
         x, y, z, head = mod.EXIT
         M = M @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(head), 4, "Z")
         bars += mod.BARS; t = beat.station_start(bars)
-    at = {s["name"]: s["t0"] for s in out}; assert (bars, at["s06_note_blocks"], at["s11_frame_stack"]) == (beat.BARS, beat.station_start(beat.BAR_S06), beat.station_start(beat.BAR_S11)), "站長改了，beat.py 的 BARS… 也要改"
+    at = {s["name"]: s["t0"] for s in out}; assert (bars, at["s06_note_blocks"]) == (beat.BARS, beat.station_start(beat.BAR_S06)) and (song.SHORTS or at["s11_frame_stack"] == beat.station_start(beat.BAR_S11)), "站長改了，beat.py 的 BARS… 也要改"
     return out, t
 
 def camera_path(L, total):
@@ -75,6 +76,7 @@ def build_station(s, fr, pos):
     s["mod"].build(ctx)
     # 整站只在需要的時段出現：畫面乾淨，之後 23 站也不會越算越慢
     a, b = ctx["f0"] - getattr(s["mod"], "LEAD", 60), ctx["f0"] + round(s["mod"].DUR * lib.FPS) + 45
+    a, b = ctx.get("vis", (a, b))
     for o in c.all_objects:
         if o.type == "LIGHT" and "own_vis" not in o and not o.data.animation_data and a > 0:      # 燈光淡入淡出，換站時亮度不會突然跳
             e = o.data.energy; lib.bake(o.data, "energy", 0, [a, a + 30, b - 32, b - 2], [0, e, e, 0])
@@ -82,7 +84,7 @@ def build_station(s, fr, pos):
 
 def setup_scene(n):
     sc = bpy.context.scene; r = sc.render
-    r.engine = "BLENDER_EEVEE"; r.resolution_x, r.resolution_y, r.resolution_percentage = 1920, 1080, 100
+    r.engine = "BLENDER_EEVEE"; r.resolution_x, r.resolution_y, r.resolution_percentage = *((1080, 1920) if song.SHORTS else (1920, 1080)), 100
     r.fps = lib.FPS; sc.frame_start, sc.frame_end = 1, n
     r.image_settings.file_format = "PNG"; r.image_settings.color_mode = "RGB"; r.image_settings.compression = 15
     r.filepath = "//renders/frames_v2/f_"

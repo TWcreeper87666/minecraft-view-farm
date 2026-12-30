@@ -2,7 +2,7 @@
 blender -b mc_oneshot_v2.blend -P scripts/render_final.py -- 1 231 [force]"""
 import bpy, os, sys, time
 a = sys.argv[sys.argv.index("--") + 1:]
-sc = bpy.context.scene; sc.render.resolution_x, sc.render.resolution_y = 640, 360; sc.eevee.taa_render_samples = 8; sc.eevee.motion_blur_steps = 2; NB = list(sc.get("no_blur", [])); out = os.path.join(os.path.dirname(bpy.data.filepath), "renders", "draft")
+sc = bpy.context.scene; V = sc.render.resolution_y > sc.render.resolution_x; sc.render.resolution_x, sc.render.resolution_y = (450, 800) if V else (640, 360); sc.eevee.taa_render_samples = 8; sc.eevee.motion_blur_steps = 2; NB = list(sc.get("no_blur", [])); out = os.path.join(os.path.dirname(bpy.data.filepath), "renders", "draft")
 for f in range(int(a[0]), int(a[1]) + 1):
     p = os.path.join(out, f"f_{f:04d}.png")
     if os.path.exists(p) and "force" not in a: continue
