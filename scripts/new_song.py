@@ -60,7 +60,7 @@ def main(name, video, start=None):
     if os.environ.get("SKIN"): d["skin"] = "skin.png"; shutil.copy(os.environ["SKIN"], os.path.join(p, "skin.png"))
     json.dump(d, open(os.path.join(p, "song.json"), "w", encoding="utf8"), ensure_ascii=False, indent=1)
     print(f"{name}: {g:.2f} 拍/分，成品 {need:.1f} 秒（原片 {off:.2f} → {off + need:.2f}，原片長 {dur:.1f}），輸出 {30 * r:.2f} fps，畫面範圍 {d['area']}，旋律 {len(mel)} 音")
-    if off + need > dur: print("⚠ 剩下的長度不夠，請把開始秒數調早或換長一點的影片")
+    if off + need > dur: raise SystemExit(f"✖ 長度不夠：需要到第 {off + need:.0f} 秒，這個檔案只有 {dur:.0f} 秒 / Too short: {off + need:.0f} s needed, the file has {dur:.0f} s")
     if abs(drift) > .06: print(f"⚠ 前後半段拍子差 {drift:.2f} 秒，這首歌速度可能會變，拍子會慢慢跑掉")
     return d
 if __name__ == "__main__": sys.stdout.reconfigure(encoding="utf8"); main(*sys.argv[1:4])

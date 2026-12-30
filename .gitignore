@@ -9,3 +9,4 @@ assets/skins/*
 !assets/skins/default.png
 config.json
 __pycache__/
+.venv/

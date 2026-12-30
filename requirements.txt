@@ -1,6 +1,5 @@
 numpy<2
-opencv-python
-librosa
-# optional: cuts people out in station 11 (without it, whole frames are stacked)
-mediapipe; python_version < "3.13"
-onnxruntime
+opencv-contrib-python<4.12
+librosa==0.11.0
+# cuts people out in station 11; newer versions dropped the function used here
+mediapipe==0.10.21

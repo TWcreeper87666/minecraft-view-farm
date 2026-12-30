@@ -5,7 +5,7 @@
   python make.py draft NAME [--frames A B]              render the draft again
   python make.py final NAME                             render 1920x1080 (can be stopped and resumed)
 Options: --jobs N (parallel Blender processes, default 2), --no-render"""
-import argparse, glob, os, subprocess, sys
+import argparse, glob, os, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.abspath(__file__)); S = lambda n: os.path.join(ROOT, "scripts", n); sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import config
@@ -18,6 +18,13 @@ def blender(log, *c):
     with open(log, "w", encoding="utf8", errors="replace") as f: r = subprocess.run([config.blender(), *map(str, c)], cwd=ROOT, stdout=f, stderr=subprocess.STDOUT).returncode
     t = open(log, encoding="utf8", errors="replace").read()
     if r or "Traceback" in t: raise SystemExit(t[-2500:] + f"\nFAILED, full log: {log}")
+
+def progress(d, lo, hi, t0, final, done):
+    """每 10 秒更新一次進度和剩餘時間"""
+    n = hi - lo + 1; F = [os.path.join(d, f"f_{f:04d}.png") for f in range(lo, hi + 1)]; ok = lambda p: os.path.exists(p) and (final or os.path.getmtime(p) >= t0); k0 = sum(map(ok, F))
+    while not done.wait(10):
+        k = sum(map(ok, F)); left = f"about {(n - k) * (time.time() - t0) / (k - k0) / 60:.0f} min left" if k > k0 + 5 else "..."; print(f"\r  {k}/{n} ({100 * k // n}%)  {left}      ", end="", flush=True)
+    print()
 
 def setup(a):
     os.makedirs(os.path.join(ROOT, "assets", "generated"), exist_ok=True); run(sys.executable, S("extract_assets.py")); print("Simulating blankets (a few minutes)...", flush=True)
@@ -33,8 +40,9 @@ def render(a, final):
     import beat, song
     n = round(beat.station_start(beat.BARS) * 30); lo, hi = a.frames or (1, n); d = os.path.join(song.RENDERS, "final" if final else "draft"); os.makedirs(d, exist_ok=True); step = -(-(hi - lo + 1) // a.jobs); parts = [(i, min(i + step - 1, hi)) for i in range(lo, hi + 1, step)]
     print(f"Rendering {hi - lo + 1} frames to {d}", flush=True)
+    done = threading.Event(); th = threading.Thread(target=progress, args=(d, lo, hi, time.time(), final, done), daemon=True); th.start()
     with ThreadPoolExecutor(a.jobs) as ex: list(ex.map(lambda q: blender(os.path.join(song.RENDERS, f"log{q[0]}.txt"), "-b", song.BLEND, "-P", S("render_final.py" if final else "render_draft.py"), "--", *q[1], *([] if final else ["force"])), enumerate(parts)))
-    run(sys.executable, S("audio.py")); miss = [f for f in range(1, n + 1) if not os.path.exists(os.path.join(d, f"f_{f:04d}.png"))]
+    done.set(); th.join(); run(sys.executable, S("audio.py")); miss = [f for f in range(1, n + 1) if not os.path.exists(os.path.join(d, f"f_{f:04d}.png"))]
     if miss: print(f"{len(miss)} frames are still missing (first: {miss[0]}), so no video was made"); return
     os.makedirs(os.path.join(ROOT, "out"), exist_ok=True); o = os.path.join(ROOT, "out", f"{song.NAME}_{'final' if final else 'draft'}.mp4")
     run("ffmpeg", "-v", "error", "-y", "-framerate", f"{song.FPS_OUT:.6f}", "-start_number", 1, "-i", os.path.join(d, "f_%04d.png"), "-i", os.path.join(song.RENDERS, "audio.wav"), "-map", "0:v", "-map", "1:a", "-vf", f"fade=t=out:st={n / song.FPS_OUT - song.FADE:.3f}:d={song.FADE},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
