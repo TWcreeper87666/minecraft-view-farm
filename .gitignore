@@ -1,0 +1,11 @@
+# game textures, your videos and everything made from them: never commit
+assets/textures/
+assets/generated/
+songs/
+renders/
+out/
+*.blend*
+assets/skins/*
+!assets/skins/default.png
+config.json
+__pycache__/

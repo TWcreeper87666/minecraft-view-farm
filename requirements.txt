@@ -1,0 +1,6 @@
+numpy<2
+opencv-python
+librosa
+# optional: cuts people out in station 11 (without it, whole frames are stacked)
+mediapipe; python_version < "3.13"
+onnxruntime

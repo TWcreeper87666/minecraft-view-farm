@@ -1,0 +1,4 @@
+mvs_cathedral.nbt
+來源：MVS - Moog's Voyager Structures 5.2.1，作者 FinnDog（Moog's Mods），協力 Phantax
+https://modrinth.com/mod/moogs-voyager-structures   https://github.com/Moog-s-Mods/MoogsVoyagerStructures
+授權：原始碼庫與檔案內標示 LGPL-3.0；Modrinth 頁面標示 MIT。兩者都允許商用，但作者仍保有版權，建議在影片說明欄附上出處。
